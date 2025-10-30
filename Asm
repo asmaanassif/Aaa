@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Galerie accessible - Projet final</title>
+
+  <style>
+    /* Layout simple et propre */
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+      margin: 20px;
+      background: #f7f9fb;
+      color: #222;
+    }
+
+    h1 { margin-bottom: 0.25rem; }
+    p.lead { margin-top: 0; color: #555; }
+
+    .gallery {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 16px;
+      margin-top: 18px;
+    }
+
+    figure {
+      margin: 0;
+      background: white;
+      border-radius: 8px;
+      padding: 8px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+      transition: transform 160ms ease, box-shadow 160ms ease;
+      outline: none; /* we'll show our own focus ring */
+    }
+
+    figure img {
+      display: block;
+      width: 100%;
+      height: auto;
+      border-radius: 6px;
+      max-height: 220px;
+      object-fit: cover;
+      transition: transform 200ms ease;
+    }
+
+    figcaption {
+      margin-top: 8px;
+      font-size: 0.95rem;
+      color: #333;
+    }
+
+    /* Hover and focus visual */
+    figure:hover,
+    figure.focused,
+    figure:focus {
+      transform: translateY(-4px);
+      box-shadow: 0 6px 18px rgba(0,0,0,0.12);
+    }
+
+    /* Visible focus ring for keyboard users */
+    figure.focus-visible {
+      box-shadow: 0 0 0 4px rgba(60,120,220,0.18), 0 6px 18px rgba(0,0,0,0.12);
+    }
+
+    /* Selected/activated state (toggle via click or key) */
+    figure.selected img {
+      transform: scale(1.05);
+    }
+
+    /* small helper to show instructions */
+    .instructions { margin-top: 12px; font-size: 0.95rem; color: #444; }
+    .sr-only {
+      position: absolute !important;
+      height: 1px; width: 1px;
+      overflow: hidden;
+      clip: rect(1px, 1px, 1px, 1px);
+      white-space: nowrap;
+    }
+  </style>
+</head>
+<body>
+  <h1>Ma galerie interactive et accessible</h1>
+  <p class="lead">Utilise la souris ou le clavier (Tab / Entrée / Espace). Les figures reçoivent automatiquement <code>tabindex</code> au chargement.</p>
+
+  <!-- region d'annonce ARIA -->
+  <div id="liveStatus" aria-live="polite" class="sr-only"></div>
+
+  <div class="gallery" id="gallery">
+    <!-- Remplace les src par tes propres images si tu veux -->
+    <figure role="button" aria-pressed="false" data-index="1">
+      <img src="https://picsum.photos/id/1015/800/600" alt="Un sentier boisé en automne, arbres dorés" />
+      <figcaption>Sentier d'automne</figcaption>
+    </figure>
+
+    <figure role="button" aria-pressed="false" data-index="2">
+      <img src="https://picsum.photos/id/1016/800/600" alt="Plage au coucher du soleil avec vagues calmes" />
+      <figcaption>Coucher de soleil à la plage</figcaption>
+    </figure>
+
+    <figure role="button" aria-pressed="false" data-index="3">
+      <img src="https://picsum.photos/id/1025/800/600" alt="Chiens jouant dans un parc" />
+      <figcaption>Chiens au parc</figcaption>
+    </figure>
+
+    <figure role="button" aria-pressed="false" data-index="4">
+      <img src="https://picsum.photos/id/1035/800/600" alt="Montagnes et lac sous un ciel bleu" />
+      <figcaption>Montagnes et lac</figcaption>
+    </figure>
+
+    <figure role="button" aria-pressed="false" data-index="5">
+      <img src="https://picsum.photos/id/1056/800/600" alt="Portrait artistique d'une personne souriante" />
+      <figcaption>Portrait souriant</figcaption>
+    </figure>
+
+    <figure role="button" aria-pressed="false" data-index="6">
+      <img src="https://picsum.photos/id/1068/800/600" alt="Rue animée d'une ville la nuit, lumières et néons" />
+      <figcaption>Ville la nuit</figcaption>
+    </figure>
+  </div>
+
+  <p class="instructions">
+    Pour tester: appuie sur <kbd>Tab</kbd> pour naviguer, <kbd>Entrée</kbd> ou <kbd>Space</kbd> pour sélectionner/désélectionner. Survol avec la souris aussi géré.
+  </p>
+
+  <script>
+    // === Fonction d'initialisation appelée au chargement ===
+    function initGallery() {
+      console.log('Initialisation de la galerie — ajout des tabindex...');
+      const gallery = document.getElementById('gallery');
+      const figures = gallery.querySelectorAll('figure');
+
+      // boucle et ajout de tabindex + attache des gestionnaires
+      for (let i = 0; i < figures.length; i++) {
+        const fig = figures[i];
+
+        // 1) ajouter tabindex si absent (objectif du TP)
+        if (!fig.hasAttribute('tabindex')) {
+          fig.setAttribute('tabindex', '0'); // focusable
+          console.log(`tabindex ajouté à la figure index=${i} (data-index=${fig.dataset.index})`);
+        }
+
+        // 2) évènements souris
+        fig.addEventListener('mouseover', onFigureMouseOver);
+        fig.addEventListener('mouseleave', onFigureMouseLeave);
+        fig.addEventListener('click', onFigureClick);
+
+        // 3) évènements focus/blur (même modèle que mouseover/mouseleave)
+        fig.addEventListener('focus', onFigureFocus);
+        fig.addEventListener('blur', onFigureBlur);
+
+        // 4) clavier: Enter/Space active la figure
+        fig.addEventListener('keydown', onFigureKeyDown);
+      }
+
+      console.log('Initialisation terminée.');
+    }
+
+    // === Handlers ===
+    function onFigureMouseOver(ev) {
+      const fig = ev.currentTarget;
+      fig.classList.add('focused');
+      // mettre un message accessible
+      announce(`Survol : ${getCaption(fig)}`);
+    }
+
+    function onFigureMouseLeave(ev) {
+      const fig = ev.currentTarget;
+      fig.classList.remove('focused');
+      // clear announce optionnel
+    }
+
+    function onFigureFocus(ev) {
+      const fig = ev.currentTarget;
+      // ajouter une classe pour visibilité clavier (utilisateurs keyboard)
+      fig.classList.add('focus-visible');
+      announce(`Focus sur : ${getCaption(fig)}`);
+    }
+
+    function onFigureBlur(ev) {
+      const fig = ev.currentTarget;
+      fig.classList.remove('focus-visible');
+    }
+
+    function onFigureClick(ev) {
+      toggleSelect(ev.currentTarget);
+    }
+
+    function onFigureKeyDown(ev) {
+      // Activer avec Enter ou Space
+      if (ev.key === 'Enter' || ev.key === ' ') {
+        ev.preventDefault(); // éviter scroll si Space
+        toggleSelect(ev.currentTarget);
+      }
+      // exemples supplémentaires : flèches pour naviguer (optionnel)
+    }
+
+    // === utilitaires ===
+    function toggleSelect(fig) {
+      const isSelected = fig.classList.toggle('selected'); // true si maintenant sélectionnée
+      fig.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
+      announce((isSelected ? 'Sélectionné : ' : 'Désélectionné : ') + getCaption(fig));
+    }
+
+    function getCaption(fig) {
+      const cap = fig.querySelector('figcaption');
+      return cap ? cap.textContent.trim() : 'image';
+    }
+
+    function announce(message) {
+      // région aria-live pour lecteurs d'écran
+      const live = document.getElementById('liveStatus');
+      if (!live) return;
+      live.textContent = message;
+      // console utile pour debug
+      console.log('ANNOUNCE:', message);
+    }
+
+    // === Attacher l'écouteur onload / DOMContentLoaded ===
+    // on recommande DOMContentLoaded pour s'assurer que le DOM est prêt
+    document.addEventListener('DOMContentLoaded', initGallery);
+    // (si tu préfères window.onload remplace la ligne précédente par window.onload = initGallery;
+  </script>
+</body>
+</html>
